@@ -39,6 +39,7 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^24.0.0",
     "@types/supertest": "^7.0.0",
+    "esbuild": "^0.28.2",
     "jest": "^30.5.2",
     "oxlint": "^1.58.0",
     "oxlint-tsgolint": "^7.0.2001",
@@ -49,6 +50,7 @@
   },
   "allowScripts": {
     "@swc/core": false,
-    "@parcel/watcher": false
+    "@parcel/watcher": false,
+    "esbuild": false
   }
 }
