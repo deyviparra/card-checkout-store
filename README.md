@@ -11,3 +11,35 @@ Single-page store where a customer builds a cart, pays with a credit card throug
 | `backend/` | NestJS API (hexagonal architecture) |
 | `frontend/` | React + Redux Toolkit SPA |
 | `infra/` | AWS CDK infrastructure as code |
+
+## Requirements
+
+- Node.js 24 LTS (see `.nvmrc`)
+- AWS CLI v2 with credentials, and the AWS CDK bootstrapped in the target account/region (for deployment only)
+
+## Run locally
+
+```bash
+cd backend && npm ci && npm run start:dev    # API on http://localhost:3000/api
+cd frontend && npm ci && npm run dev         # SPA on http://localhost:5173 (proxies /api to the API)
+```
+
+## Tests
+
+Each package enforces a global coverage threshold of 80% (statements, branches, functions and lines).
+
+```bash
+cd backend && npm run test:cov
+cd frontend && npm run test:cov
+cd infra && npm test
+```
+
+## Deploy (AWS CDK)
+
+```bash
+cd backend && npm ci && npm run build
+cd frontend && npm ci && npm run build
+cd infra && npm ci && npx cdk deploy
+```
+
+The stack serves the SPA from a private S3 bucket through CloudFront and routes `/api/*` to the NestJS API running on AWS Lambda behind an API Gateway HTTP API, all under one HTTPS domain.
