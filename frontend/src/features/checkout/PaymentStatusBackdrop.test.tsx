@@ -43,6 +43,7 @@ describe('PaymentStatusBackdrop', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Processing your payment' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
     expect(screen.getByText('Reference: ORD-999')).toBeInTheDocument();
   });
 
@@ -65,6 +66,7 @@ describe('PaymentStatusBackdrop', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Payment approved' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
     expect(screen.getByText(/Ada Lovelace, Carrera 7 # 71-21/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back to catalog' }));
     expect(onBackToCatalog).toHaveBeenCalledTimes(1);

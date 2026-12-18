@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { formatCop } from '../../shared/lib/money';
 import { Button } from '../../shared/ui/Button';
+import { ProductImage } from '../../shared/ui/ProductImage';
 import {
   addItem,
   MAX_QUANTITY_PER_LINE,
@@ -17,9 +18,9 @@ import {
   selectProductById,
 } from './catalogSlice';
 import styles from './ProductPage.module.css';
-import { ProductImage } from '../../shared/ui/ProductImage';
 
 const NOT_FOUND_ERROR_CODES = new Set(['PRODUCT_NOT_FOUND', 'INVALID_ID', 'BAD_REQUEST']);
+const LOW_STOCK_THRESHOLD = 3;
 
 /** Product detail view with a stock-capped quantity selector (D-004). */
 export function ProductPage() {
@@ -79,18 +80,33 @@ export function ProductPage() {
     }
 
     return (
-      <section className={styles.stateSection} aria-label="Product details">
-        <div role="status" aria-live="polite" className={styles.stateBox}>
-          <p className={styles.stateMessage}>Loading product...</p>
+      <section className={styles.page} aria-label="Product details">
+        <div role="status" aria-live="polite" className={styles.skeletonLayout}>
+          <p className="sr-only">Loading product...</p>
+          <div className={styles.skeletonMedia} aria-hidden="true" />
+          <div className={styles.skeletonInfo} aria-hidden="true">
+            <div className={styles.skeletonTitle} />
+            <div className={styles.skeletonPrice} />
+            <div className={styles.skeletonLine} />
+            <div className={styles.skeletonLineShort} />
+            <div className={styles.skeletonCta} />
+          </div>
         </div>
       </section>
     );
   }
 
   const isOutOfStock = product.stock === 0;
+  const isLowStock = !isOutOfStock && product.stock <= LOW_STOCK_THRESHOLD;
   const maxLineAllowed = Math.min(product.stock, MAX_QUANTITY_PER_LINE);
   const remainingAddable = Math.max(0, maxLineAllowed - inCartQuantity);
   const quantity = remainingAddable > 0 ? Math.min(selectedQuantity, remainingAddable) : 1;
+
+  const stockBadgeClass = isOutOfStock
+    ? styles.stockOut
+    : isLowStock
+      ? styles.stockLow
+      : styles.stockAvailable;
 
   const handleQuantityChange = (event: ChangeEvent<HTMLInputElement>) => {
     const parsed = Number.parseInt(event.target.value, 10);
@@ -152,16 +168,21 @@ export function ProductPage() {
         </div>
 
         <div className={styles.details}>
-          <h1 className={styles.title}>{product.name}</h1>
-          <p className={styles.price}>{formatCop(product.priceInCents)}</p>
-
-          <p className={isOutOfStock ? styles.stockOut : styles.stockAvailable}>
-            {isOutOfStock
-              ? 'Out of stock'
-              : product.stock === 1
-                ? '1 unit available'
-                : `${product.stock} units available`}
-          </p>
+          <div className={styles.headingGroup}>
+            <p className={stockBadgeClass}>
+              <span className={styles.stockDot} aria-hidden="true" />
+              {isOutOfStock
+                ? 'Out of stock'
+                : product.stock === 1
+                  ? '1 unit available'
+                  : `${product.stock} units available`}
+            </p>
+            <h1 className={styles.title}>{product.name}</h1>
+            <div className={styles.priceRow}>
+              <p className={styles.price}>{formatCop(product.priceInCents)}</p>
+              <span className={styles.currencyNote}>COP &middot; Ready to ship</span>
+            </div>
+          </div>
 
           <p className={styles.description}>{product.description}</p>
 
@@ -240,6 +261,12 @@ export function ProductPage() {
               ) : null}
             </div>
           )}
+
+          <ul className={styles.highlights} aria-label="Order guarantees">
+            <li>Nationwide delivery across Colombia</li>
+            <li>Card details tokenized directly with the payment gateway</li>
+            <li>Live stock verification before every charge</li>
+          </ul>
         </div>
       </div>
     </article>

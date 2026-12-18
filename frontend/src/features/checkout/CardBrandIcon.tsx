@@ -34,7 +34,7 @@ export function CardBrandIcon({ brand }: CardBrandIconProps) {
     return (
       <span className={styles.badge} role="img" aria-label="MasterCard">
         <svg viewBox="0 0 48 30" width="44" height="28" aria-hidden="true">
-          <rect width="48" height="30" rx="5" fill="#16181d" />
+          <rect width="48" height="30" rx="5" fill="#1e1713" />
           <circle cx="19" cy="15" r="8.5" fill="#eb001b" />
           <circle cx="29" cy="15" r="8.5" fill="#f79e1b" />
           <path
@@ -49,9 +49,9 @@ export function CardBrandIcon({ brand }: CardBrandIconProps) {
   return (
     <span className={styles.placeholder} aria-hidden="true">
       <svg viewBox="0 0 48 30" width="44" height="28">
-        <rect width="48" height="30" rx="5" fill="#eef0f4" stroke="#d9dde5" />
-        <rect x="6" y="8" width="36" height="4" rx="1" fill="#c5ccd8" />
-        <rect x="6" y="17" width="14" height="4" rx="1" fill="#c5ccd8" />
+        <rect width="48" height="30" rx="5" fill="#f3ece2" stroke="#cfc0ad" />
+        <rect x="6" y="8" width="36" height="4" rx="1" fill="#cbbba8" />
+        <rect x="6" y="17" width="14" height="4" rx="1" fill="#cbbba8" />
       </svg>
     </span>
   );

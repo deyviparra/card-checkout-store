@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { CustomerInput, DeliveryInput } from '../../services/apiClient';
+import { useDialogFocusTrap } from '../../shared/lib/useDialogFocusTrap';
 import { Button } from '../../shared/ui/Button';
 import { CardBrandIcon } from './CardBrandIcon';
 import {
@@ -38,7 +39,7 @@ const INSTALLMENT_OPTIONS = [1, 2, 3, 6, 12, 24, 36] as const;
 
 /**
  * Step 5.9 modal collecting payment card details (kept strictly in local state),
- * customer contact fields, and delivery address with accessible validation.
+ * customer contact fields, and delivery address with accessible validation and focus trapping.
  */
 export function CardDeliveryModal({
   initialCard,
@@ -54,6 +55,9 @@ export function CardDeliveryModal({
   const [delivery, setDelivery] = useState<DeliveryInput>(initialDelivery);
   const [errors, setErrors] = useState<CheckoutFormErrors>({});
   const draftRef = useRef({ customer: initialCustomer, delivery: initialDelivery });
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocusTrap(dialogRef, { onEscape: onClose });
 
   const updateCustomerField = (patch: Partial<CustomerInput>) => {
     const nextCustomer: CustomerInput = { ...draftRef.current.customer, ...patch };
@@ -68,16 +72,6 @@ export function CardDeliveryModal({
     setDelivery(nextDelivery);
     onDraftChange?.(draftRef.current);
   };
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
 
   const detectedBrand = detectCardBrand(card.number);
 
@@ -120,11 +114,30 @@ export function CardDeliveryModal({
   return (
     <div className={styles.overlay} role="presentation">
       <div
+        ref={dialogRef}
         className={styles.dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="checkout-form-title"
+        tabIndex={-1}
       >
+        <div className={styles.handleBar} aria-hidden="true" />
+
+        <ol className={styles.steps} aria-label="Checkout progress">
+          <li className={styles.stepActive} aria-current="step">
+            <span className={styles.stepNum}>1</span>
+            <span>Details</span>
+          </li>
+          <li className={styles.stepItem}>
+            <span className={styles.stepNum}>2</span>
+            <span>Summary</span>
+          </li>
+          <li className={styles.stepItem}>
+            <span className={styles.stepNum}>3</span>
+            <span>Status</span>
+          </li>
+        </ol>
+
         <header className={styles.header}>
           <div>
             <h2 id="checkout-form-title" className={styles.title}>
@@ -153,7 +166,12 @@ export function CardDeliveryModal({
           ) : null}
 
           <fieldset className={styles.fieldset}>
-            <legend className={styles.legend}>Credit or debit card</legend>
+            <legend className="sr-only">Credit or debit card</legend>
+            <div className={styles.legendRow}>
+              <h3 className={styles.sectionHeading} aria-hidden="true">
+                Credit or debit card
+              </h3>
+            </div>
 
             <div className={styles.field}>
               <label htmlFor="card-number" className={styles.label}>
@@ -174,7 +192,7 @@ export function CardDeliveryModal({
                   }}
                   aria-invalid={Boolean(errors.cardNumber)}
                   aria-describedby={errors.cardNumber ? 'card-number-error' : undefined}
-                  className={styles.input}
+                  className={`${styles.input} ${styles.monoInput}`}
                 />
                 <CardBrandIcon brand={detectedBrand} />
               </div>
@@ -205,7 +223,7 @@ export function CardDeliveryModal({
                   }}
                   aria-invalid={Boolean(errors.cardExpiry)}
                   aria-describedby={errors.cardExpiry ? 'card-expiry-error' : undefined}
-                  className={styles.input}
+                  className={`${styles.input} ${styles.monoInput}`}
                 />
                 {errors.cardExpiry ? (
                   <p id="card-expiry-error" role="alert" className={styles.errorText}>
@@ -236,7 +254,7 @@ export function CardDeliveryModal({
                   }}
                   aria-invalid={Boolean(errors.cardCvc)}
                   aria-describedby={errors.cardCvc ? 'card-cvc-error' : undefined}
-                  className={styles.input}
+                  className={`${styles.input} ${styles.monoInput}`}
                 />
                 {errors.cardCvc ? (
                   <p id="card-cvc-error" role="alert" className={styles.errorText}>
@@ -298,7 +316,12 @@ export function CardDeliveryModal({
           </fieldset>
 
           <fieldset className={styles.fieldset}>
-            <legend className={styles.legend}>Customer information</legend>
+            <legend className="sr-only">Customer information</legend>
+            <div className={styles.legendRow}>
+              <h3 className={styles.sectionHeading} aria-hidden="true">
+                Customer information
+              </h3>
+            </div>
 
             <div className={styles.field}>
               <label htmlFor="customer-email" className={styles.label}>
@@ -387,8 +410,11 @@ export function CardDeliveryModal({
           </fieldset>
 
           <fieldset className={styles.fieldset}>
+            <legend className="sr-only">Delivery address</legend>
             <div className={styles.legendRow}>
-              <legend className={styles.legend}>Delivery address</legend>
+              <h3 className={styles.sectionHeading} aria-hidden="true">
+                Delivery address
+              </h3>
               <Button
                 variant="ghost"
                 className={styles.copyButton}

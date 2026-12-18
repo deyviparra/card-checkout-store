@@ -136,6 +136,29 @@ describe('CardDeliveryModal', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('traps Tab focus inside the checkout dialog', async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <button type="button">Outside trigger</button>
+        <CardDeliveryModal
+          initialCard={emptyCard}
+          initialCustomer={emptyCustomer}
+          initialDelivery={emptyDelivery}
+          onClose={jest.fn()}
+          onSubmit={jest.fn()}
+        />
+      </div>,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    // Shift+Tab from the first focusable control wraps to the last focusable button inside the dialog.
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Continue to summary' })).toHaveFocus();
+  });
+
   it('shows the card reentry notice when restored and only emits draft changes for non-sensitive fields', () => {
     const onDraftChange = jest.fn();
 
