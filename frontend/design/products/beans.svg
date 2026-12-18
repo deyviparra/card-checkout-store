@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 720">
+  <rect width="960" height="720" fill="#f1e3cf"/>
+  <ellipse cx="480" cy="625" rx="210" ry="26" fill="#000" opacity=".08"/>
+  <path d="M320 180 Q320 150 350 150 H610 Q640 150 640 180 L660 600 Q660 620 640 620 H320 Q300 620 300 600 Z" fill="#7a5236"/>
+  <path d="M320 150 L345 115 H615 L640 150 Z" fill="#5f3f29"/>
+  <rect x="360" y="300" width="240" height="170" rx="14" fill="#f6efe4"/>
+  <text x="480" y="372" font-family="Georgia, serif" font-size="44" text-anchor="middle" fill="#5f3f29">HUILA</text>
+  <text x="480" y="425" font-family="Arial, sans-serif" font-size="28" text-anchor="middle" fill="#8b6a52">500 g</text>
+  <g fill="#4a2f1d">
+    <ellipse cx="230" cy="580" rx="34" ry="24" transform="rotate(-25 230 580)"/>
+    <ellipse cx="740" cy="575" rx="34" ry="24" transform="rotate(30 740 575)"/>
+    <ellipse cx="785" cy="610" rx="30" ry="21" transform="rotate(-10 785 610)"/>
+  </g>
+</svg>
