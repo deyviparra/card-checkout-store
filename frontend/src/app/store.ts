@@ -1,0 +1,22 @@
+import { combineReducers, configureStore } from '@reduxjs/toolkit';
+import { cartReducer } from '../features/cart/cartSlice';
+import { catalogReducer } from '../features/catalog/catalogSlice';
+
+const rootReducer = combineReducers({
+  catalog: catalogReducer,
+  cart: cartReducer,
+});
+
+export type RootState = ReturnType<typeof rootReducer>;
+
+/** Creates a store instance; tests call this with preloadedState for isolation. */
+export function setupStore(preloadedState?: Partial<RootState>) {
+  return configureStore({
+    reducer: rootReducer,
+    preloadedState,
+  });
+}
+
+export const store = setupStore();
+export type AppStore = ReturnType<typeof setupStore>;
+export type AppDispatch = AppStore['dispatch'];
