@@ -1,10 +1,12 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { cartReducer } from '../features/cart/cartSlice';
 import { catalogReducer } from '../features/catalog/catalogSlice';
+import { checkoutReducer } from '../features/checkout/checkoutSlice';
 
 const rootReducer = combineReducers({
   catalog: catalogReducer,
   cart: cartReducer,
+  checkout: checkoutReducer,
 });
 
 export type RootState = ReturnType<typeof rootReducer>;
