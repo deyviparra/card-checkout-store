@@ -9,6 +9,119 @@ export interface Product {
   readonly imageUrl: string;
 }
 
+export interface StockItem {
+  readonly productId: string;
+  readonly available: number;
+}
+
+export interface PricingConfig {
+  readonly baseFeeInCents: Cents;
+  readonly deliveryFeeInCents: Cents;
+  readonly minimumTotalInCents: Cents;
+  readonly currency: string;
+}
+
+export interface CustomerInput {
+  readonly email: string;
+  readonly fullName: string;
+  readonly phone: string;
+}
+
+export interface Customer extends CustomerInput {
+  readonly id: string;
+}
+
+export type CardBrand = 'VISA' | 'MASTERCARD';
+
+export interface DeliveryInput {
+  readonly recipientName: string;
+  readonly phone: string;
+  readonly addressLine: string;
+  readonly city: string;
+  readonly region: string;
+}
+
+export interface OrderItemInput {
+  readonly productId: string;
+  readonly quantity: number;
+}
+
+export interface CreateTransactionPaymentInput {
+  readonly cardToken: string;
+  readonly installments: number;
+  readonly acceptanceToken: string;
+  readonly personalDataAuthToken: string;
+  readonly card: {
+    readonly brand: CardBrand;
+    readonly lastFour: string;
+  };
+}
+
+export interface CreateTransactionRequest {
+  readonly customerId: string;
+  readonly items: readonly OrderItemInput[];
+  readonly delivery: DeliveryInput;
+  readonly payment: CreateTransactionPaymentInput;
+}
+
+export type TransactionStatus = 'PENDING' | 'APPROVED' | 'DECLINED' | 'VOIDED' | 'ERROR';
+
+export interface TransactionItem {
+  readonly productId: string;
+  readonly quantity: number;
+  readonly unitPriceInCents: Cents;
+}
+
+export interface TransactionDelivery extends DeliveryInput {
+  readonly id: string;
+  readonly status: string;
+}
+
+export interface TransactionView {
+  readonly id: string;
+  readonly reference: string;
+  readonly status: TransactionStatus;
+  readonly items: readonly TransactionItem[];
+  readonly subtotalInCents: Cents;
+  readonly baseFeeInCents: Cents;
+  readonly deliveryFeeInCents: Cents;
+  readonly totalInCents: Cents;
+  readonly currency: string;
+  readonly card: {
+    readonly brand: string;
+    readonly lastFour: string;
+  };
+  readonly statusMessage: string | null;
+  readonly createdAt: string;
+  readonly finalizedAt: string | null;
+  readonly delivery: TransactionDelivery;
+}
+
+export interface InsufficientStockDetail {
+  readonly productId: string;
+  readonly requested: number;
+  readonly available: number;
+}
+
+/** Extracts typed stock shortfall items from a 409 INSUFFICIENT_STOCK error payload. */
+export function parseInsufficientStockDetails(details: unknown): InsufficientStockDetail[] {
+  if (!Array.isArray(details)) {
+    return [];
+  }
+
+  return details.filter((entry): entry is InsufficientStockDetail => {
+    if (typeof entry !== 'object' || entry === null) {
+      return false;
+    }
+    const candidate = entry as Record<string, unknown>;
+    return (
+      typeof candidate.productId === 'string' &&
+      typeof candidate.requested === 'number' &&
+      typeof candidate.available === 'number'
+    );
+  });
+}
+
 interface ApiErrorPayload {
   readonly error: {
     readonly code: string;
@@ -107,4 +220,40 @@ export function getProducts(): Promise<Product[]> {
 
 export function getProductById(id: string): Promise<Product> {
   return apiRequest<Product>(`/products/${encodeURIComponent(id)}`);
+}
+
+export function getStock(productIds: readonly string[]): Promise<StockItem[]> {
+  if (productIds.length === 0) {
+    return Promise.resolve([]);
+  }
+  const encodedIds = productIds.map((id) => encodeURIComponent(id)).join(',');
+  return apiRequest<StockItem[]>(`/stock?productIds=${encodedIds}`);
+}
+
+export function getPricing(): Promise<PricingConfig> {
+  return apiRequest<PricingConfig>('/pricing');
+}
+
+export function createCustomer(input: CustomerInput): Promise<Customer> {
+  return apiRequest<Customer>('/customers', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function createTransaction(
+  input: CreateTransactionRequest,
+  idempotencyKey: string,
+): Promise<TransactionView> {
+  return apiRequest<TransactionView>('/transactions', {
+    method: 'POST',
+    headers: {
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify(input),
+  });
+}
+
+export function getTransactionById(id: string): Promise<TransactionView> {
+  return apiRequest<TransactionView>(`/transactions/${encodeURIComponent(id)}`);
 }

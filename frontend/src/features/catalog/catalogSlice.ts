@@ -1,5 +1,11 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { ApiError, getProductById, getProducts, type Product } from '../../services/apiClient';
+import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import {
+  ApiError,
+  getProductById,
+  getProducts,
+  type Product,
+  type StockItem,
+} from '../../services/apiClient';
 
 export type LoadStatus = 'idle' | 'loading' | 'succeeded' | 'failed';
 
@@ -61,7 +67,22 @@ export const fetchProductById = createAsyncThunk<
 const catalogSlice = createSlice({
   name: 'catalog',
   initialState,
-  reducers: {},
+  reducers: {
+    /** Keeps cached catalog stock aligned with live responses from GET /api/stock or 409 errors. */
+    applyStockSnapshot(state, action: PayloadAction<readonly StockItem[]>) {
+      const stockById = new Map(
+        action.payload
+          .filter((item) => typeof item.productId === 'string' && Number.isFinite(item.available))
+          .map((item) => [item.productId, item.available]),
+      );
+      for (const product of state.items) {
+        const latest = stockById.get(product.id);
+        if (latest !== undefined) {
+          product.stock = Math.max(0, latest);
+        }
+      }
+    },
+  },
   extraReducers: (builder) => {
     builder
       .addCase(fetchProducts.pending, (state) => {
@@ -109,6 +130,7 @@ const catalogSlice = createSlice({
   },
 });
 
+export const { applyStockSnapshot } = catalogSlice.actions;
 export const catalogReducer = catalogSlice.reducer;
 
 type CatalogSliceState = { readonly catalog: CatalogState };
