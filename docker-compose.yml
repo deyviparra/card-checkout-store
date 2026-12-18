@@ -2,6 +2,8 @@
 # The credentials only open this throwaway container on your machine; they are not secrets.
 #   docker compose up -d      start it (port 5433, so it does not clash with a local Postgres)
 #   docker compose down -v    stop it and delete its data
+name: card-checkout-store
+
 services:
   postgres:
     image: postgres:17-alpine
