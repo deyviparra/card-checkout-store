@@ -36,10 +36,26 @@ cd infra && npm test
 
 ## Deploy (AWS CDK)
 
+The app defines two stacks:
+
+- `CardCheckoutStore` serves the SPA from a private S3 bucket through CloudFront and routes `/api/*` to the NestJS API running on AWS Lambda behind an API Gateway HTTP API, all under one HTTPS domain.
+- `CardCheckoutStoreDeployAccess` creates the GitHub OpenID Connect provider and the role GitHub Actions assumes to deploy. It is deployed once by hand.
+
+### Continuous deployment
+
+Every push to `main` runs the checks and, if they pass, the `deploy` job in `.github/workflows/ci.yml` deploys `CardCheckoutStore`. The job gets short-lived AWS credentials through OIDC, so no AWS access keys are stored in GitHub. The `production` environment only accepts the `main` branch and holds:
+
+| Name | Kind | Value |
+|---|---|---|
+| `AWS_DEPLOY_ROLE_ARN` | variable | `DeployRoleArn` output of `CardCheckoutStoreDeployAccess` |
+| `AWS_REGION` | variable | region of the stacks |
+| `PAYMENT_API_URL` | secret | payment gateway API URL (allowed in the CSP `connect-src`) |
+
+### Manual deploy
+
 ```bash
 cd backend && npm ci && npm run build
 cd frontend && npm ci && npm run build
-cd infra && npm ci && npx cdk deploy
+cd infra && npm ci && npx cdk deploy CardCheckoutStoreDeployAccess   # first time only
+PAYMENT_API_URL=<gateway url> npx cdk deploy CardCheckoutStore
 ```
-
-The stack serves the SPA from a private S3 bucket through CloudFront and routes `/api/*` to the NestJS API running on AWS Lambda behind an API Gateway HTTP API, all under one HTTPS domain.
