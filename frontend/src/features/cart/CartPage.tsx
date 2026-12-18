@@ -25,6 +25,7 @@ import {
   updateItemQuantity,
 } from './cartSlice';
 import styles from './CartPage.module.css';
+import { ProductImage } from '../../shared/ui/ProductImage';
 
 /**
  * Shopping cart screen with live stock revalidation (on mount, on tab visibility, and
@@ -205,12 +206,12 @@ export function CartPage() {
                 >
                   {product ? (
                     <Link to={`/products/${product.id}`} className={styles.thumbLink}>
-                      <img
+                      <ProductImage
                         src={product.imageUrl}
                         alt={product.name}
                         width={120}
                         height={90}
-                        loading="lazy"
+                        sizes="120px"
                         className={styles.thumb}
                       />
                     </Link>

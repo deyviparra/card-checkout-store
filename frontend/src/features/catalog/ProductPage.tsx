@@ -17,6 +17,7 @@ import {
   selectProductById,
 } from './catalogSlice';
 import styles from './ProductPage.module.css';
+import { ProductImage } from '../../shared/ui/ProductImage';
 
 const NOT_FOUND_ERROR_CODES = new Set(['PRODUCT_NOT_FOUND', 'INVALID_ID', 'BAD_REQUEST']);
 
@@ -139,13 +140,14 @@ export function ProductPage() {
 
       <div className={styles.layout}>
         <div className={styles.media}>
-          <img
+          <ProductImage
             src={product.imageUrl}
             alt={product.name}
             width={600}
             height={450}
-            loading="lazy"
+            sizes="(min-width: 768px) 50vw, 100vw"
             className={styles.image}
+            eager
           />
         </div>
 
