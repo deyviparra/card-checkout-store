@@ -112,8 +112,19 @@ jobs:
       - name: Build backend
         working-directory: backend
         run: npm ci && npm run build
+      # The schema changes before the new code runs. Migrations only add, so the old code keeps working
+      # for the minute both coexist. The seed inserts missing products only (it never resets stock).
+      - name: Migrate and seed the database
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run db:migrate && npm run db:seed
       - name: Build frontend
         working-directory: frontend
+        env:
+          # Public values the browser needs to tokenize the card with the gateway.
+          VITE_PAYMENT_API_URL: ${{ secrets.PAYMENT_API_URL }}
+          VITE_PAYMENT_PUBLIC_KEY: ${{ vars.VITE_PAYMENT_PUBLIC_KEY }}
         run: npm ci && npm run build
       - name: Deploy the store stack
         working-directory: infra

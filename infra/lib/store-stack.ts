@@ -17,6 +17,7 @@ export class StoreStack extends Stack {
     const api = new Api(this, 'Api', {
       entry: props.backendEntry,
       depsLockFilePath: props.backendLockFile,
+      secretsPath: '/card-checkout-store/',
     });
 
     const website = new Website(this, 'Website', {

@@ -1,0 +1,7 @@
+{
+  "name": "backend-fixture",
+  "private": true,
+  "dependencies": {
+    "swagger-ui-dist": "^5.35.0"
+  }
+}
