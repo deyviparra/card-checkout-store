@@ -6,7 +6,7 @@ function synth(): Template {
   const app = new App();
   const stack = new DeployAccessStack(app, 'TestDeployAccess', {
     env: { account: '111111111111', region: 'us-east-2' },
-    githubRepository: 'owner/repo',
+    githubSubjectPrefix: 'repo:owner@1/repo@2',
     githubEnvironment: 'production',
   });
   return Template.fromStack(stack);
@@ -31,7 +31,7 @@ describe('DeployAccessStack', () => {
             Condition: {
               StringEquals: {
                 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-                'token.actions.githubusercontent.com:sub': 'repo:owner/repo:environment:production',
+                'token.actions.githubusercontent.com:sub': 'repo:owner@1/repo@2:environment:production',
               },
             },
           }),
