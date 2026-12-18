@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { formatCop } from '../../shared/lib/money';
 import { Button } from '../../shared/ui/Button';
+import { ProductImage } from '../../shared/ui/ProductImage';
 import { fetchProducts, selectCatalogStatus } from '../catalog/catalogSlice';
 import { CheckoutFlow } from '../checkout/CheckoutFlow';
 import {
@@ -25,7 +26,6 @@ import {
   updateItemQuantity,
 } from './cartSlice';
 import styles from './CartPage.module.css';
-import { ProductImage } from '../../shared/ui/ProductImage';
 
 /**
  * Shopping cart screen with live stock revalidation (on mount, on tab visibility, and
@@ -140,6 +140,22 @@ export function CartPage() {
     return (
       <>
         <section className={styles.emptySection} aria-labelledby="cart-heading">
+          <div className={styles.emptyIllustration} aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+              <path
+                d="M12 17h24l2 22H10l2-22Z"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M18 17v-3a6 6 0 0 1 12 0v3"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
           <h1 id="cart-heading" className={styles.title}>
             Your cart
           </h1>
@@ -156,9 +172,12 @@ export function CartPage() {
   return (
     <section className={styles.page} aria-labelledby="cart-heading">
       <header className={styles.header}>
-        <h1 id="cart-heading" className={styles.title}>
-          Your cart
-        </h1>
+        <div>
+          <p className={styles.eyebrow}>Order Bag</p>
+          <h1 id="cart-heading" className={styles.title}>
+            Your cart
+          </h1>
+        </div>
         <p className={styles.subtitle}>
           {itemCount} {itemCount === 1 ? 'item' : 'items'}
         </p>
@@ -353,6 +372,9 @@ export function CartPage() {
               Continue shopping
             </Link>
           </div>
+          <p className={styles.trustNote}>
+            Accepted: VISA &middot; MasterCard &middot; Direct gateway tokenization
+          </p>
         </aside>
       </div>
       <CheckoutFlow />
