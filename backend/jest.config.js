@@ -11,7 +11,13 @@ export default {
   transform: { '^.+\\.ts$': '@swc/jest' },
   // Source files import siblings with a ".js" extension (ESM rule); map them back to the .ts file.
   moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
-  collectCoverageFrom: ['src/**/*.ts', '!src/main.ts'],
+  collectCoverageFrom: [
+    'src/**/*.ts',
+    '!src/main.ts',
+    // Files that only declare types: they compile to nothing, so there is no code to cover.
+    '!src/**/*.port.ts',
+    '!src/domain/shared/domain-error.ts',
+  ],
   // V8 measures the original TypeScript through source maps, so compiler-generated
   // decorator helpers are not counted as untested branches.
   coverageProvider: 'v8',
