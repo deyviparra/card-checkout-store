@@ -227,7 +227,9 @@ const checkoutSlice = createSlice({
     },
     recordStockLevels(state, action: PayloadAction<readonly StockItem[]>) {
       for (const item of action.payload) {
-        state.stockByProductId[item.productId] = Math.max(0, item.available);
+        if (typeof item.productId === 'string' && Number.isFinite(item.available)) {
+          state.stockByProductId[item.productId] = Math.max(0, item.available);
+        }
       }
     },
     returnToCartWithStockAlert(state, action: PayloadAction<string>) {
@@ -255,7 +257,9 @@ const checkoutSlice = createSlice({
         state.stockStatus = 'succeeded';
         state.stockError = null;
         for (const item of action.payload) {
-          state.stockByProductId[item.productId] = Math.max(0, item.available);
+          if (typeof item.productId === 'string' && Number.isFinite(item.available)) {
+            state.stockByProductId[item.productId] = Math.max(0, item.available);
+          }
         }
       })
       .addCase(revalidateStock.rejected, (state, action) => {

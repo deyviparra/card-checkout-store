@@ -70,7 +70,11 @@ const catalogSlice = createSlice({
   reducers: {
     /** Keeps cached catalog stock aligned with live responses from GET /api/stock or 409 errors. */
     applyStockSnapshot(state, action: PayloadAction<readonly StockItem[]>) {
-      const stockById = new Map(action.payload.map((item) => [item.productId, item.available]));
+      const stockById = new Map(
+        action.payload
+          .filter((item) => typeof item.productId === 'string' && Number.isFinite(item.available))
+          .map((item) => [item.productId, item.available]),
+      );
       for (const product of state.items) {
         const latest = stockById.get(product.id);
         if (latest !== undefined) {
