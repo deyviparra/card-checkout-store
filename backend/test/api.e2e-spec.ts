@@ -265,6 +265,54 @@ describe('HTTP API', () => {
         )
         .expect(404);
     });
+
+    it('rejects missing nested delivery or payment objects with 400 instead of 500', async () => {
+      const customerId = await createCustomer();
+      const missingNested = await http
+        .post('/api/transactions')
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          customerId,
+          items: [{ productId: kettle.id, quantity: 1 }],
+        })
+        .expect(400);
+      expect(missingNested.body.error.code).toBe('VALIDATION_ERROR');
+
+      const body = transactionBody(customerId);
+      const blankToken = await http
+        .post('/api/transactions')
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          ...body,
+          payment: { ...body.payment, cardToken: '   ' },
+        })
+        .expect(400);
+      expect(blankToken.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('answers 422 when the order total is below the gateway minimum', async () => {
+      const { app: strictApp } = await createTestApp(fakeGateway(), {
+        ...pricing,
+        minimumTotalInCents: 100_000_000,
+      });
+      const strictHttp = request(strictApp.getHttpServer());
+      const customer = await strictHttp
+        .post('/api/customers')
+        .send(customerBody)
+        .expect(201);
+
+      const response = await strictHttp
+        .post('/api/transactions')
+        .set('Idempotency-Key', randomUUID())
+        .send(
+          transactionBody(customer.body.id as string, [
+            { productId: filters.id, quantity: 1 },
+          ]),
+        )
+        .expect(422);
+      expect(response.body.error.code).toBe('BELOW_MINIMUM_AMOUNT');
+      await strictApp.close();
+    });
   });
 
   describe('payment webhook', () => {

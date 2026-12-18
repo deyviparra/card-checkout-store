@@ -3,9 +3,11 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  IsDefined,
   IsEmail,
   IsIn,
   IsInt,
+  IsObject,
   IsString,
   IsUUID,
   Length,
@@ -111,6 +113,7 @@ export class PaymentDto {
   @ApiProperty({
     description: 'Card token created in the browser with the public key',
   })
+  @Transform(trim)
   @IsString()
   @Length(1, 100)
   cardToken: string;
@@ -122,16 +125,20 @@ export class PaymentDto {
   installments: number;
 
   @ApiProperty({ description: 'Acceptance token of the end user policy' })
+  @Transform(trim)
   @IsString()
   @Length(1, 2000)
   acceptanceToken: string;
 
   @ApiProperty({ description: 'Acceptance token of the personal data policy' })
+  @Transform(trim)
   @IsString()
   @Length(1, 2000)
   personalDataAuthToken: string;
 
   @ApiProperty({ type: CardSummaryDto })
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => CardSummaryDto)
   card: CardSummaryDto;
@@ -150,11 +157,15 @@ export class CreateTransactionDto {
   items: OrderLineDto[];
 
   @ApiProperty({ type: DeliveryAddressDto })
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => DeliveryAddressDto)
   delivery: DeliveryAddressDto;
 
   @ApiProperty({ type: PaymentDto })
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => PaymentDto)
   payment: PaymentDto;
