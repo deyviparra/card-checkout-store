@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CardDeliveryModal } from './CardDeliveryModal';
 import { emptyCustomer, emptyDelivery } from './checkoutSlice';
@@ -61,23 +61,33 @@ describe('CardDeliveryModal', () => {
       />,
     );
 
-    await user.type(screen.getByLabelText('Card number'), '4242424242424242');
-    await user.type(screen.getByLabelText('Expiration (MM/YY)'), '0829');
-    await user.type(screen.getByLabelText('Security code (CVC)'), '123');
-    await user.type(screen.getByLabelText('Cardholder name'), 'Ada Lovelace');
+    fireEvent.change(screen.getByLabelText('Card number'), {
+      target: { value: '4242424242424242' },
+    });
+    fireEvent.change(screen.getByLabelText('Expiration (MM/YY)'), { target: { value: '0829' } });
+    fireEvent.change(screen.getByLabelText('Security code (CVC)'), { target: { value: '123' } });
+    fireEvent.change(screen.getByLabelText('Cardholder name'), {
+      target: { value: 'Ada Lovelace' },
+    });
     await user.selectOptions(screen.getByLabelText('Installments'), '3');
 
-    await user.type(screen.getByLabelText('Email address'), 'ada@example.com');
-    await user.type(screen.getByLabelText('Full name'), 'Ada Lovelace');
-    await user.type(screen.getByLabelText('Mobile phone'), '3001234567');
+    fireEvent.change(screen.getByLabelText('Email address'), {
+      target: { value: 'ada@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Ada Lovelace' } });
+    fireEvent.change(screen.getByLabelText('Mobile phone'), { target: { value: '3001234567' } });
 
     await user.click(screen.getByRole('button', { name: 'Use customer contact' }));
     expect(screen.getByLabelText('Recipient name')).toHaveValue('Ada Lovelace');
     expect(screen.getByLabelText('Delivery phone')).toHaveValue('3001234567');
 
-    await user.type(screen.getByLabelText('Street address'), 'Carrera 7 # 71-21');
-    await user.type(screen.getByLabelText('City'), 'Bogota');
-    await user.type(screen.getByLabelText('Department / Region'), 'Cundinamarca');
+    fireEvent.change(screen.getByLabelText('Street address'), {
+      target: { value: 'Carrera 7 # 71-21' },
+    });
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Bogota' } });
+    fireEvent.change(screen.getByLabelText('Department / Region'), {
+      target: { value: 'Cundinamarca' },
+    });
 
     await user.click(screen.getByRole('button', { name: 'Continue to summary' }));
 

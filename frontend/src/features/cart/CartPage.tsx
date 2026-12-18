@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { formatCop } from '../../shared/lib/money';
 import { Button } from '../../shared/ui/Button';
 import { fetchProducts, selectCatalogStatus } from '../catalog/catalogSlice';
+import { CheckoutFlow } from '../checkout/CheckoutFlow';
 import {
   clearStockAlert,
   openCheckoutForm,
@@ -136,15 +137,18 @@ export function CartPage() {
 
   if (lines.length === 0) {
     return (
-      <section className={styles.emptySection} aria-labelledby="cart-heading">
-        <h1 id="cart-heading" className={styles.title}>
-          Your cart
-        </h1>
-        <p className={styles.emptyMessage}>Your shopping cart is empty.</p>
-        <Link to="/" className={styles.browseLink}>
-          Browse catalog
-        </Link>
-      </section>
+      <>
+        <section className={styles.emptySection} aria-labelledby="cart-heading">
+          <h1 id="cart-heading" className={styles.title}>
+            Your cart
+          </h1>
+          <p className={styles.emptyMessage}>Your shopping cart is empty.</p>
+          <Link to="/" className={styles.browseLink}>
+            Browse catalog
+          </Link>
+        </section>
+        <CheckoutFlow />
+      </>
     );
   }
 
@@ -350,6 +354,7 @@ export function CartPage() {
           </div>
         </aside>
       </div>
+      <CheckoutFlow />
     </section>
   );
 }
