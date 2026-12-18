@@ -74,6 +74,7 @@ export class Api extends Construct {
 
     // Read-only access to its own secrets. SecureStrings use the AWS managed key of SSM, whose key
     // policy already allows decrypting through SSM for principals of this account.
+    // IAM matches the path exactly as requested, trailing slash included: `parameter/card-checkout-store/`.
     this.handler.addToRolePolicy(
       new PolicyStatement({
         actions: ['ssm:GetParametersByPath'],
@@ -81,7 +82,7 @@ export class Api extends Construct {
           Stack.of(this).formatArn({
             service: 'ssm',
             resource: 'parameter',
-            resourceName: props.secretsPath.replace(/^\/|\/$/g, ''),
+            resourceName: props.secretsPath.replace(/^\//, ''),
           }),
         ],
       }),
