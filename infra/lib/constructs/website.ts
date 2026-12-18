@@ -49,36 +49,17 @@ export class Website extends Construct {
       autoDeleteObjects: true,
     });
 
-    const securityHeaders = new ResponseHeadersPolicy(this, 'SecurityHeaders', {
-      comment: 'Security headers for the store (OWASP)',
-      securityHeadersBehavior: {
-        strictTransportSecurity: {
-          accessControlMaxAge: Duration.days(730),
-          includeSubdomains: true,
-          preload: true,
-          override: true,
-        },
-        contentTypeOptions: { override: true },
-        frameOptions: { frameOption: HeadersFrameOption.DENY, override: true },
-        referrerPolicy: {
-          referrerPolicy: HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
-          override: true,
-        },
-        contentSecurityPolicy: {
-          contentSecurityPolicy: buildContentSecurityPolicy(props.connectSources),
-          override: true,
-        },
-      },
-      customHeadersBehavior: {
-        customHeaders: [
-          {
-            header: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(), payment=()',
-            override: true,
-          },
-        ],
-      },
-    });
+    const securityHeaders = this.createSecurityHeadersPolicy(
+      'SecurityHeaders',
+      'Security headers for the store (OWASP)',
+      buildContentSecurityPolicy(props.connectSources),
+    );
+    // Swagger UI embeds inline <style> tags and React inline styles; allow them only on /api/docs*.
+    const docsSecurityHeaders = this.createSecurityHeadersPolicy(
+      'DocsSecurityHeaders',
+      'Security headers for Swagger UI (allows inline styles only on /api/docs*)',
+      buildContentSecurityPolicy(props.connectSources, { allowInlineStyles: true }),
+    );
 
     // SPA routing: any path without a file extension is served by index.html,
     // so deep links like /cart work after a refresh. Only applies to the S3 behavior.
@@ -96,6 +77,16 @@ function handler(event) {
 
     const apiDomain = `${props.httpApi.apiId}.execute-api.${Stack.of(this).region}.amazonaws.com`;
 
+    const apiOrigin = new HttpOrigin(apiDomain, { protocolPolicy: OriginProtocolPolicy.HTTPS_ONLY });
+    const apiBehavior = {
+      origin: apiOrigin,
+      // Redirecting a POST would lose its body, so plain HTTP is rejected instead.
+      viewerProtocolPolicy: ViewerProtocolPolicy.HTTPS_ONLY,
+      allowedMethods: AllowedMethods.ALLOW_ALL,
+      cachePolicy: CachePolicy.CACHING_DISABLED,
+      originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+    };
+
     this.distribution = new Distribution(this, 'Distribution', {
       comment: 'Card checkout store',
       defaultRootObject: 'index.html',
@@ -109,13 +100,12 @@ function handler(event) {
         ],
       },
       additionalBehaviors: {
+        'api/docs*': {
+          ...apiBehavior,
+          responseHeadersPolicy: docsSecurityHeaders,
+        },
         'api/*': {
-          origin: new HttpOrigin(apiDomain, { protocolPolicy: OriginProtocolPolicy.HTTPS_ONLY }),
-          // Redirecting a POST would lose its body, so plain HTTP is rejected instead.
-          viewerProtocolPolicy: ViewerProtocolPolicy.HTTPS_ONLY,
-          allowedMethods: AllowedMethods.ALLOW_ALL,
-          cachePolicy: CachePolicy.CACHING_DISABLED,
-          originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+          ...apiBehavior,
           responseHeadersPolicy: securityHeaders,
         },
       },
@@ -128,13 +118,58 @@ function handler(event) {
       distributionPaths: ['/*'],
     });
   }
+
+  private createSecurityHeadersPolicy(
+    id: string,
+    comment: string,
+    contentSecurityPolicy: string,
+  ): ResponseHeadersPolicy {
+    return new ResponseHeadersPolicy(this, id, {
+      comment,
+      securityHeadersBehavior: {
+        strictTransportSecurity: {
+          accessControlMaxAge: Duration.days(730),
+          includeSubdomains: true,
+          preload: true,
+          override: true,
+        },
+        contentTypeOptions: { override: true },
+        frameOptions: { frameOption: HeadersFrameOption.DENY, override: true },
+        referrerPolicy: {
+          referrerPolicy: HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
+          override: true,
+        },
+        contentSecurityPolicy: {
+          contentSecurityPolicy,
+          override: true,
+        },
+      },
+      customHeadersBehavior: {
+        customHeaders: [
+          {
+            header: 'Permissions-Policy',
+            value: 'camera=(), microphone=(), geolocation=(), payment=()',
+            override: true,
+          },
+        ],
+      },
+    });
+  }
 }
 
-export function buildContentSecurityPolicy(connectSources: string[]): string {
+export interface ContentSecurityPolicyOptions {
+  readonly allowInlineStyles?: boolean;
+}
+
+export function buildContentSecurityPolicy(
+  connectSources: string[],
+  options: ContentSecurityPolicyOptions = {},
+): string {
+  const styleSrc = options.allowInlineStyles ? "style-src 'self' 'unsafe-inline'" : "style-src 'self'";
   return [
     "default-src 'self'",
     "script-src 'self'",
-    "style-src 'self'",
+    styleSrc,
     "img-src 'self' data:",
     `connect-src ${['self', ...connectSources].map((s) => (s === 'self' ? "'self'" : s)).join(' ')}`,
     "font-src 'self'",

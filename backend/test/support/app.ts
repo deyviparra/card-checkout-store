@@ -13,7 +13,7 @@ export const EVENTS_SECRET = 'test_events_secret';
 export const ADMIN_KEY = 'test-admin-key';
 
 /** The real Nest app (same setup as production) over in-memory adapters and a fake gateway. */
-export async function createTestApp(gateway = fakeGateway()) {
+export async function createTestApp(gateway = fakeGateway(), policy = pricing) {
   const store = new InMemoryStore();
   const clock = new FixedClock();
   for (const product of SEED_PRODUCTS) store.addProduct(product);
@@ -25,7 +25,7 @@ export async function createTestApp(gateway = fakeGateway()) {
     verifier: new ChecksumPaymentEventVerifier({ eventsSecret: EVENTS_SECRET }),
     clock,
     ids: new RandomIds(),
-    pricing,
+    pricing: policy,
     adminApiKey: ADMIN_KEY,
   };
   const app = await startApp(deps);

@@ -68,10 +68,15 @@ describe('StoreStack', () => {
     });
   });
 
-  it('routes /api/* to the HTTP API without caching', () => {
+  it('routes /api/docs* and /api/* to the HTTP API without caching', () => {
     template.hasResourceProperties('AWS::CloudFront::Distribution', {
       DistributionConfig: Match.objectLike({
         CacheBehaviors: [
+          Match.objectLike({
+            PathPattern: 'api/docs*',
+            ViewerProtocolPolicy: 'https-only',
+            CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad', // Managed-CachingDisabled
+          }),
           Match.objectLike({
             PathPattern: 'api/*',
             ViewerProtocolPolicy: 'https-only',
@@ -83,14 +88,25 @@ describe('StoreStack', () => {
     });
   });
 
-  it('sends security headers including HSTS and a CSP', () => {
+  it('sends strict security headers for the store and allows inline styles only on Swagger UI', () => {
     template.hasResourceProperties('AWS::CloudFront::ResponseHeadersPolicy', {
       ResponseHeadersPolicyConfig: Match.objectLike({
+        Comment: 'Security headers for the store (OWASP)',
         SecurityHeadersConfig: Match.objectLike({
           StrictTransportSecurity: Match.objectLike({ AccessControlMaxAgeSec: 63072000 }),
           FrameOptions: Match.objectLike({ FrameOption: 'DENY' }),
           ContentSecurityPolicy: Match.objectLike({
-            ContentSecurityPolicy: Match.stringLikeRegexp('connect-src .self. https://payments\\.example\\.com'),
+            ContentSecurityPolicy: Match.stringLikeRegexp("style-src 'self';.*connect-src 'self' https://payments\\.example\\.com"),
+          }),
+        }),
+      }),
+    });
+    template.hasResourceProperties('AWS::CloudFront::ResponseHeadersPolicy', {
+      ResponseHeadersPolicyConfig: Match.objectLike({
+        Comment: 'Security headers for Swagger UI (allows inline styles only on /api/docs*)',
+        SecurityHeadersConfig: Match.objectLike({
+          ContentSecurityPolicy: Match.objectLike({
+            ContentSecurityPolicy: Match.stringLikeRegexp("script-src 'self'; style-src 'self' 'unsafe-inline';"),
           }),
         }),
       }),
@@ -108,5 +124,12 @@ describe('StoreStack', () => {
 describe('buildContentSecurityPolicy', () => {
   it('only allows the own origin when there are no extra sources', () => {
     expect(buildContentSecurityPolicy([])).toContain("connect-src 'self';");
+    expect(buildContentSecurityPolicy([])).toContain("style-src 'self';");
+  });
+
+  it('allows inline styles only when explicitly requested (Swagger UI)', () => {
+    const csp = buildContentSecurityPolicy([], { allowInlineStyles: true });
+    expect(csp).toContain("script-src 'self';");
+    expect(csp).toContain("style-src 'self' 'unsafe-inline';");
   });
 });
