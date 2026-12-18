@@ -15,7 +15,7 @@ import {
   CreateTransactionUseCase,
   type CreateTransactionCommand,
 } from '../../application/use-cases/create-transaction.use-case.js';
-import { GetTransactionUseCase } from '../../application/use-cases/transaction-delivery.use-cases.js';
+import { SyncPendingTransactionUseCase } from '../../application/use-cases/sync-pending-transaction.use-case.js';
 import { apiError, toHttpException } from './api-error.js';
 import { CreateTransactionDto } from './dto.js';
 import { RateLimited } from './rate-limit.guard.js';
@@ -41,7 +41,7 @@ function isDuplicateIdempotencyKey(error: unknown): boolean {
 export class TransactionsController {
   constructor(
     private readonly createTransaction: CreateTransactionUseCase,
-    private readonly getTransaction: GetTransactionUseCase,
+    private readonly syncPendingTransaction: SyncPendingTransactionUseCase,
   ) {}
 
   /**
@@ -91,10 +91,13 @@ export class TransactionsController {
     return toTransactionView(result.value);
   }
 
-  /** The frontend polls this until the payment leaves PENDING (the webhook updates it). */
+  /**
+   * The frontend polls this until the payment leaves PENDING. Webhooks update it first; if a
+   * payment stays PENDING past the threshold, the use case falls back to asking the gateway.
+   */
   @Get(':id')
   async findOne(@Param('id', ParseUUIDPipe) id: string) {
-    const result = await this.getTransaction.execute(id);
+    const result = await this.syncPendingTransaction.execute(id);
     if (!result.ok) throw toHttpException(result.error);
     return toTransactionView(result.value);
   }

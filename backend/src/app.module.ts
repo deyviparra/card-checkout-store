@@ -1,4 +1,4 @@
-import { Module, type DynamicModule } from '@nestjs/common';
+import { Logger, Module, type DynamicModule } from '@nestjs/common';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import type { PaymentEventVerifier } from './application/ports/payment-event-verifier.port.js';
 import type { PaymentGateway } from './application/ports/payment-gateway.port.js';
@@ -16,6 +16,11 @@ import {
   UpsertCustomerUseCase,
 } from './application/use-cases/customer.use-cases.js';
 import { HandlePaymentEventUseCase } from './application/use-cases/handle-payment-event.use-case.js';
+import {
+  DEFAULT_STATUS_CHECK_AFTER_MS,
+  DEFAULT_STATUS_CHECK_COOLDOWN_MS,
+  SyncPendingTransactionUseCase,
+} from './application/use-cases/sync-pending-transaction.use-case.js';
 import {
   GetDeliveryUseCase,
   GetTransactionUseCase,
@@ -44,6 +49,8 @@ export interface AppDependencies {
   readonly ids: IdGenerator;
   readonly pricing: PricingPolicy;
   readonly adminApiKey: string;
+  readonly statusCheckAfterMs?: number;
+  readonly statusCheckCooldownMs?: number;
 }
 
 /**
@@ -56,6 +63,11 @@ export interface AppDependencies {
 export class AppModule {
   static forRoot(deps: AppDependencies): DynamicModule {
     const { repositories: repos, unitOfWork, clock, ids } = deps;
+    const getTransaction = new GetTransactionUseCase(
+      repos.transactions,
+      repos.deliveries,
+    );
+    const syncLogger = new Logger(SyncPendingTransactionUseCase.name);
     return {
       module: AppModule,
       controllers: [
@@ -113,10 +125,21 @@ export class AppModule {
         },
         {
           provide: GetTransactionUseCase,
-          useValue: new GetTransactionUseCase(
-            repos.transactions,
-            repos.deliveries,
-          ),
+          useValue: getTransaction,
+        },
+        {
+          provide: SyncPendingTransactionUseCase,
+          useValue: new SyncPendingTransactionUseCase({
+            getTransaction,
+            unitOfWork,
+            gateway: deps.gateway,
+            clock,
+            logger: { warn: (message) => syncLogger.warn(message) },
+            checkAfterMs:
+              deps.statusCheckAfterMs ?? DEFAULT_STATUS_CHECK_AFTER_MS,
+            cooldownMs:
+              deps.statusCheckCooldownMs ?? DEFAULT_STATUS_CHECK_COOLDOWN_MS,
+          }),
         },
         {
           provide: HandlePaymentEventUseCase,

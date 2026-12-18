@@ -31,5 +31,6 @@ export async function createProductionDependencies(
     ids: new RandomIds(),
     pricing: config.pricing,
     adminApiKey: config.adminApiKey,
+    statusCheckAfterMs: config.payment.statusCheckAfterMs,
   };
 }
