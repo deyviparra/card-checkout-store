@@ -137,8 +137,13 @@ function toPaymentEvent(
   envelope: SignedEnvelope,
 ): Result<PaymentEvent, InvalidPaymentEventError> {
   const transaction = envelope.data.transaction;
+  if (!isRecord(transaction)) {
+    return err({
+      code: 'UNSUPPORTED_EVENT',
+      message: `Event ${envelope.event} does not carry a transaction`,
+    });
+  }
   if (
-    !isRecord(transaction) ||
     typeof transaction.id !== 'string' ||
     typeof transaction.reference !== 'string' ||
     typeof transaction.status !== 'string' ||
