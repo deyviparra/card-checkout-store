@@ -220,6 +220,27 @@ To prevent orders from staying `PENDING` (with stock locked) when a webhook does
 - Gateway failures during the check never break `GET /api/transactions/:id`: the backend logs a warning (without secrets) and returns the stored `PENDING` transaction.
 - When the gateway reports a final status, the use case re-reads the transaction inside a database Unit of Work and calls the exact same `settlePayment` helper used by `HandlePaymentEventUseCase`. Both paths are therefore completely idempotent: if the webhook and the fallback race, or a late webhook arrives afterwards, `applyPaymentUpdate` returns `UNCHANGED` (`ALREADY_FINAL`) and stock is never released twice.
 
+### Webhook configuration (required for the primary path)
+
+For the webhook path to work, the gateway's merchant dashboard must point its **events URL** to this backend. In the sandbox dashboard: switch to **Sandbox mode** → main menu → **Developers** → events URL:
+
+```text
+https://d18s8e93dznjun.cloudfront.net/api/webhooks/payments
+```
+
+For a local backend, expose port 3000 with a tunnel (for example `cloudflared tunnel --url http://localhost:3000`) and register `<tunnel-url>/api/webhooks/payments`.
+
+**Status of this deployment:** the events URL was intentionally **not** registered. The sandbox merchant account provided for this test is shared by every candidate, and it holds a single events URL: changing it would redirect other candidates' events to this store, and anyone can overwrite it at any time. The store therefore runs on the status fallback described above, which was verified live with the sandbox test cards. The webhook endpoint itself is deployed, signature-verified, and covered by unit and e2e tests, so it starts working as soon as the URL is registered on a dedicated merchant account. No code change is needed.
+
+### Sandbox test cards
+
+| Card number | Result |
+| --- | --- |
+| `4242 4242 4242 4242` | `APPROVED` → delivery `READY_TO_SHIP`, stock stays deducted |
+| `4111 1111 1111 1111` | `DECLINED` → delivery `CANCELLED`, reserved stock returned |
+
+Use any future expiry date (for example `08/29`), any 3-digit CVC, and any cardholder name.
+
 ### Atomic stock reservation
 
 - Stock is reserved **when the `PENDING` transaction is created**, inside one database transaction (`TypeOrmUnitOfWork`), using `UPDATE products SET stock = stock - :qty WHERE id = :id AND stock >= :qty`.
@@ -328,10 +349,24 @@ Environment configuration in GitHub (`production` environment, restricted to `ma
 
 ### Manual deploy
 
+Before the first deploy, create the runtime secrets the Lambda reads at cold start (one `SecureString` per variable, under `/card-checkout-store/`):
+
 ```bash
-cd backend && npm ci && npm run build
-cd frontend && npm ci && npm run build
+for name in DATABASE_URL PAYMENT_API_URL PAYMENT_PRIVATE_KEY PAYMENT_EVENTS_SECRET PAYMENT_INTEGRITY_SECRET ADMIN_API_KEY; do
+  read -rsp "$name: " value; echo
+  aws ssm put-parameter --region us-east-2 --type SecureString --overwrite \
+    --name "/card-checkout-store/$name" --value "$value"
+done
+```
+
+Then build and deploy from the repository root:
+
+```bash
+(cd backend && npm ci && npm run build)
+(cd frontend && npm ci && npm run build)   # needs VITE_PAYMENT_API_URL and VITE_PAYMENT_PUBLIC_KEY
 cd infra && npm ci
 npx cdk deploy CardCheckoutStoreDeployAccess                # first time only
 PAYMENT_API_URL=<gateway-url> npx cdk deploy CardCheckoutStore
 ```
+
+After deploying, register the webhook URL as described in [Webhook configuration](#webhook-configuration-required-for-the-primary-path).
