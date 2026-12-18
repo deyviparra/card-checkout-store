@@ -135,4 +135,46 @@ describe('CardDeliveryModal', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it('shows the card reentry notice when restored and only emits draft changes for non-sensitive fields', () => {
+    const onDraftChange = jest.fn();
+
+    render(
+      <CardDeliveryModal
+        initialCard={emptyCard}
+        initialCustomer={emptyCustomer}
+        initialDelivery={emptyDelivery}
+        showCardReentryNotice={true}
+        onDraftChange={onDraftChange}
+        onClose={jest.fn()}
+        onSubmit={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /please enter your card details again/i,
+    );
+
+    // Card edits must never invoke onDraftChange.
+    fireEvent.change(screen.getByLabelText('Card number'), {
+      target: { value: '4242424242424242' },
+    });
+    fireEvent.change(screen.getByLabelText('Expiration (MM/YY)'), { target: { value: '0829' } });
+    fireEvent.change(screen.getByLabelText('Security code (CVC)'), { target: { value: '987' } });
+    expect(onDraftChange).not.toHaveBeenCalled();
+
+    // Non-sensitive customer and delivery edits emit drafts.
+    fireEvent.change(screen.getByLabelText('Email address'), {
+      target: { value: 'ada@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Medellin' } });
+
+    expect(onDraftChange).toHaveBeenCalledTimes(2);
+    expect(onDraftChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        customer: expect.objectContaining({ email: 'ada@example.com' }),
+        delivery: expect.objectContaining({ city: 'Medellin' }),
+      }),
+    );
+  });
 });

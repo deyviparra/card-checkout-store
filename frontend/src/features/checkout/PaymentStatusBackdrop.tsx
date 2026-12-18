@@ -58,7 +58,7 @@ export function PaymentStatusBackdrop({
   const isApproved = status === 'APPROVED';
   const isDeclined = status === 'DECLINED';
   const isVoided = status === 'VOIDED';
-  const isPendingTimeout = pollingTimedOut && status === 'PENDING';
+  const isPendingTimeout = pollingTimedOut && (status === 'PENDING' || status === undefined);
 
   let badgeClass = styles.badgeError;
   let badgeSymbol = '!';

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { CustomerInput, DeliveryInput } from '../../services/apiClient';
 import { Button } from '../../shared/ui/Button';
 import { CardBrandIcon } from './CardBrandIcon';
@@ -25,6 +25,11 @@ interface CardDeliveryModalProps {
   readonly initialCard: CardDraft;
   readonly initialCustomer: CustomerInput;
   readonly initialDelivery: DeliveryInput;
+  readonly showCardReentryNotice?: boolean;
+  readonly onDraftChange?: (draft: {
+    readonly customer: CustomerInput;
+    readonly delivery: DeliveryInput;
+  }) => void;
   readonly onClose: () => void;
   readonly onSubmit: (payload: CardDeliverySubmitPayload) => void;
 }
@@ -39,6 +44,8 @@ export function CardDeliveryModal({
   initialCard,
   initialCustomer,
   initialDelivery,
+  showCardReentryNotice = false,
+  onDraftChange,
   onClose,
   onSubmit,
 }: CardDeliveryModalProps) {
@@ -46,6 +53,21 @@ export function CardDeliveryModal({
   const [customer, setCustomer] = useState<CustomerInput>(initialCustomer);
   const [delivery, setDelivery] = useState<DeliveryInput>(initialDelivery);
   const [errors, setErrors] = useState<CheckoutFormErrors>({});
+  const draftRef = useRef({ customer: initialCustomer, delivery: initialDelivery });
+
+  const updateCustomerField = (patch: Partial<CustomerInput>) => {
+    const nextCustomer: CustomerInput = { ...draftRef.current.customer, ...patch };
+    draftRef.current = { ...draftRef.current, customer: nextCustomer };
+    setCustomer(nextCustomer);
+    onDraftChange?.(draftRef.current);
+  };
+
+  const updateDeliveryField = (patch: Partial<DeliveryInput>) => {
+    const nextDelivery: DeliveryInput = { ...draftRef.current.delivery, ...patch };
+    draftRef.current = { ...draftRef.current, delivery: nextDelivery };
+    setDelivery(nextDelivery);
+    onDraftChange?.(draftRef.current);
+  };
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -70,11 +92,10 @@ export function CardDeliveryModal({
   };
 
   const handleCopyCustomerToDelivery = () => {
-    setDelivery((prev) => ({
-      ...prev,
+    updateDeliveryField({
       recipientName: customer.fullName,
       phone: customer.phone,
-    }));
+    });
     clearFieldError('deliveryRecipientName');
     clearFieldError('deliveryPhone');
   };
@@ -124,6 +145,13 @@ export function CardDeliveryModal({
         </header>
 
         <form className={styles.form} onSubmit={handleSubmit} noValidate>
+          {showCardReentryNotice ? (
+            <p role="status" className={styles.reentryNotice}>
+              Your contact and delivery details were restored. For your security, please enter your
+              card details again.
+            </p>
+          ) : null}
+
           <fieldset className={styles.fieldset}>
             <legend className={styles.legend}>Credit or debit card</legend>
 
@@ -284,7 +312,7 @@ export function CardDeliveryModal({
                 placeholder="ada@example.com"
                 value={customer.email}
                 onChange={(event) => {
-                  setCustomer((prev) => ({ ...prev, email: event.target.value }));
+                  updateCustomerField({ email: event.target.value });
                   clearFieldError('customerEmail');
                 }}
                 aria-invalid={Boolean(errors.customerEmail)}
@@ -311,7 +339,7 @@ export function CardDeliveryModal({
                   placeholder="Ada Lovelace"
                   value={customer.fullName}
                   onChange={(event) => {
-                    setCustomer((prev) => ({ ...prev, fullName: event.target.value }));
+                    updateCustomerField({ fullName: event.target.value });
                     clearFieldError('customerFullName');
                   }}
                   aria-invalid={Boolean(errors.customerFullName)}
@@ -340,10 +368,9 @@ export function CardDeliveryModal({
                   placeholder="3001234567"
                   value={customer.phone}
                   onChange={(event) => {
-                    setCustomer((prev) => ({
-                      ...prev,
+                    updateCustomerField({
                       phone: stripNonDigits(event.target.value).slice(0, 10),
-                    }));
+                    });
                     clearFieldError('customerPhone');
                   }}
                   aria-invalid={Boolean(errors.customerPhone)}
@@ -384,7 +411,7 @@ export function CardDeliveryModal({
                   placeholder="Ada Lovelace"
                   value={delivery.recipientName}
                   onChange={(event) => {
-                    setDelivery((prev) => ({ ...prev, recipientName: event.target.value }));
+                    updateDeliveryField({ recipientName: event.target.value });
                     clearFieldError('deliveryRecipientName');
                   }}
                   aria-invalid={Boolean(errors.deliveryRecipientName)}
@@ -413,10 +440,9 @@ export function CardDeliveryModal({
                   placeholder="3001234567"
                   value={delivery.phone}
                   onChange={(event) => {
-                    setDelivery((prev) => ({
-                      ...prev,
+                    updateDeliveryField({
                       phone: stripNonDigits(event.target.value).slice(0, 10),
-                    }));
+                    });
                     clearFieldError('deliveryPhone');
                   }}
                   aria-invalid={Boolean(errors.deliveryPhone)}
@@ -443,7 +469,7 @@ export function CardDeliveryModal({
                 placeholder="Carrera 7 # 71-21 Apt 402"
                 value={delivery.addressLine}
                 onChange={(event) => {
-                  setDelivery((prev) => ({ ...prev, addressLine: event.target.value }));
+                  updateDeliveryField({ addressLine: event.target.value });
                   clearFieldError('deliveryAddressLine');
                 }}
                 aria-invalid={Boolean(errors.deliveryAddressLine)}
@@ -472,7 +498,7 @@ export function CardDeliveryModal({
                   placeholder="Bogotá"
                   value={delivery.city}
                   onChange={(event) => {
-                    setDelivery((prev) => ({ ...prev, city: event.target.value }));
+                    updateDeliveryField({ city: event.target.value });
                     clearFieldError('deliveryCity');
                   }}
                   aria-invalid={Boolean(errors.deliveryCity)}
@@ -498,7 +524,7 @@ export function CardDeliveryModal({
                   placeholder="Cundinamarca"
                   value={delivery.region}
                   onChange={(event) => {
-                    setDelivery((prev) => ({ ...prev, region: event.target.value }));
+                    updateDeliveryField({ region: event.target.value });
                     clearFieldError('deliveryRegion');
                   }}
                   aria-invalid={Boolean(errors.deliveryRegion)}

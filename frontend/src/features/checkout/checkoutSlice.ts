@@ -53,6 +53,8 @@ export interface CheckoutState {
   error: string | null;
   errorCode: string | null;
   pollingTimedOut: boolean;
+  /** Transient UI flag set when reloading from form/summary so the user knows to re-enter card data. */
+  needsCardReentry: boolean;
 }
 
 export const emptyCustomer: CustomerInput = {
@@ -69,7 +71,7 @@ export const emptyDelivery: DeliveryInput = {
   region: '',
 };
 
-const initialState: CheckoutState = {
+export const initialCheckoutState: CheckoutState = {
   step: 'idle',
   idempotencyKey: null,
   transactionId: null,
@@ -90,6 +92,7 @@ const initialState: CheckoutState = {
   error: null,
   errorCode: null,
   pollingTimedOut: false,
+  needsCardReentry: false,
 };
 
 /** Revalidates live stock via GET /api/stock and synchronizes both catalog and checkout state. */
@@ -147,14 +150,38 @@ export interface ProceedToSummaryPayload {
 
 const checkoutSlice = createSlice({
   name: 'checkout',
-  initialState,
+  initialState: initialCheckoutState,
   reducers: {
     openCheckoutForm(state) {
       state.step = 'form';
+      state.transaction = null;
+      state.transactionId = null;
       state.error = null;
       state.errorCode = null;
       state.stockAlertMessage = null;
       state.pollingTimedOut = false;
+      state.needsCardReentry = false;
+    },
+    /** Saves non-sensitive customer and delivery drafts as the user types so a refresh keeps them. */
+    updateContactDraft(
+      state,
+      action: PayloadAction<{
+        readonly customer: CustomerInput;
+        readonly delivery: DeliveryInput;
+      }>,
+    ) {
+      state.customer = {
+        email: action.payload.customer.email,
+        fullName: action.payload.customer.fullName,
+        phone: action.payload.customer.phone,
+      };
+      state.delivery = {
+        recipientName: action.payload.delivery.recipientName,
+        phone: action.payload.delivery.phone,
+        addressLine: action.payload.delivery.addressLine,
+        city: action.payload.delivery.city,
+        region: action.payload.delivery.region,
+      };
     },
     closeCheckout(state) {
       state.step = 'idle';
@@ -165,6 +192,7 @@ const checkoutSlice = createSlice({
       state.error = null;
       state.errorCode = null;
       state.pollingTimedOut = false;
+      state.needsCardReentry = false;
     },
     proceedToSummary(state, action: PayloadAction<ProceedToSummaryPayload>) {
       state.customer = action.payload.customer;
@@ -178,6 +206,7 @@ const checkoutSlice = createSlice({
       state.error = null;
       state.errorCode = null;
       state.pollingTimedOut = false;
+      state.needsCardReentry = false;
     },
     returnToCheckoutForm(state) {
       state.step = 'form';
@@ -187,6 +216,7 @@ const checkoutSlice = createSlice({
       state.error = null;
       state.errorCode = null;
       state.pollingTimedOut = false;
+      state.needsCardReentry = false;
     },
     startPaymentProcessing(state) {
       state.step = 'processing';
@@ -195,6 +225,7 @@ const checkoutSlice = createSlice({
       state.error = null;
       state.errorCode = null;
       state.pollingTimedOut = false;
+      state.needsCardReentry = false;
     },
     setTransaction(state, action: PayloadAction<TransactionView>) {
       state.transaction = {
@@ -239,12 +270,13 @@ const checkoutSlice = createSlice({
       state.error = null;
       state.errorCode = null;
       state.pollingTimedOut = false;
+      state.needsCardReentry = false;
     },
     clearStockAlert(state) {
       state.stockAlertMessage = null;
     },
     resetCheckout() {
-      return initialState;
+      return initialCheckoutState;
     },
   },
   extraReducers: (builder) => {
@@ -298,6 +330,7 @@ const checkoutSlice = createSlice({
 
 export const {
   openCheckoutForm,
+  updateContactDraft,
   closeCheckout,
   proceedToSummary,
   returnToCheckoutForm,
@@ -356,3 +389,5 @@ export const selectCheckoutErrorCode = (state: CheckoutSliceState): string | nul
   state.checkout.errorCode;
 export const selectCheckoutPollingTimedOut = (state: CheckoutSliceState): boolean =>
   state.checkout.pollingTimedOut;
+export const selectCheckoutNeedsCardReentry = (state: CheckoutSliceState): boolean =>
+  state.checkout.needsCardReentry;
