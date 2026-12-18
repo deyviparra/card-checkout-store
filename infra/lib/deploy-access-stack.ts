@@ -6,8 +6,13 @@ const GITHUB_OIDC_URL = 'https://token.actions.githubusercontent.com';
 const GITHUB_OIDC_HOST = 'token.actions.githubusercontent.com';
 
 export interface DeployAccessStackProps extends StackProps {
-  /** GitHub repository allowed to deploy, as owner/name. */
-  readonly githubRepository: string;
+  /**
+   * Prefix of the `sub` claim GitHub puts in the repository's OIDC tokens. With immutable subjects it
+   * carries the numeric IDs, e.g. `repo:owner@123/name@456`, so a deleted and recreated repository with
+   * the same name gets different tokens. Read it with
+   * `gh api repos/OWNER/NAME/actions/oidc/customization/sub` (field `sub_claim_prefix`).
+   */
+  readonly githubSubjectPrefix: string;
   /** GitHub environment the deploy job runs in. Its branch rules decide which branches can deploy. */
   readonly githubEnvironment: string;
   /** Qualifier of the CDK bootstrap roles (default hnb659fds). */
@@ -32,12 +37,12 @@ export class DeployAccessStack extends Stack {
     });
 
     this.role = new Role(this, 'GitHubDeployRole', {
-      description: `Assumed by GitHub Actions in ${props.githubRepository} (${props.githubEnvironment}) to run cdk deploy`,
+      description: `Assumed by GitHub Actions (${props.githubSubjectPrefix}, ${props.githubEnvironment}) to run cdk deploy`,
       maxSessionDuration: Duration.hours(1),
       assumedBy: new OpenIdConnectPrincipal(provider, {
         StringEquals: {
           [`${GITHUB_OIDC_HOST}:aud`]: 'sts.amazonaws.com',
-          [`${GITHUB_OIDC_HOST}:sub`]: `repo:${props.githubRepository}:environment:${props.githubEnvironment}`,
+          [`${GITHUB_OIDC_HOST}:sub`]: `${props.githubSubjectPrefix}:environment:${props.githubEnvironment}`,
         },
       }),
     });

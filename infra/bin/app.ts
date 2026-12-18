@@ -28,7 +28,8 @@ const env = { account: process.env.CDK_DEFAULT_ACCOUNT, region: process.env.CDK_
 new DeployAccessStack(app, 'CardCheckoutStoreDeployAccess', {
   env,
   description: 'Card checkout store: role GitHub Actions assumes (OIDC) to deploy',
-  githubRepository: 'deyviparra/card-checkout-store',
+  // Immutable subject of deyviparra/card-checkout-store (owner and repository IDs).
+  githubSubjectPrefix: 'repo:deyviparra@53543475/card-checkout-store@1501750952',
   githubEnvironment: 'production',
 });
 
