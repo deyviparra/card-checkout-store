@@ -122,6 +122,20 @@ describe('PaymentStatusBackdrop', () => {
       <PaymentStatusBackdrop
         step="result"
         transaction={null}
+        error={null}
+        pollingTimedOut={true}
+        onCheckStatusAgain={onCheckStatusAgain}
+        onTryAnotherCard={onTryAnotherCard}
+        onBackToCatalog={onBackToCatalog}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Payment still processing' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check status again' })).toBeInTheDocument();
+
+    rerender(
+      <PaymentStatusBackdrop
+        step="result"
+        transaction={null}
         error="Gateway unavailable"
         pollingTimedOut={false}
         onCheckStatusAgain={onCheckStatusAgain}

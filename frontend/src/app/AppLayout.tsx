@@ -1,11 +1,13 @@
-import { Link, Outlet } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
 import { selectCartItemCount } from '../features/cart/cartSlice';
+import { CheckoutFlow } from '../features/checkout/CheckoutFlow';
 import { useAppSelector } from './hooks';
 import styles from './AppLayout.module.css';
 
 /** Shared application shell with top navigation and live cart item counter. */
 export function AppLayout() {
   const itemCount = useAppSelector(selectCartItemCount);
+  const { pathname } = useLocation();
 
   return (
     <div className={styles.shell}>
@@ -35,6 +37,10 @@ export function AppLayout() {
       <main id="main-content" className={styles.main}>
         <Outlet />
       </main>
+
+      {/* CartPage mounts CheckoutFlow on /cart; mounting it here for other routes ensures a
+          reloaded pending transaction or restored checkout still resumes from any page. */}
+      {pathname !== '/cart' ? <CheckoutFlow /> : null}
     </div>
   );
 }

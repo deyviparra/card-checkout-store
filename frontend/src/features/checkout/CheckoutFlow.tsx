@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import {
@@ -7,6 +7,8 @@ import {
   createTransaction,
   getTransactionById,
   parseInsufficientStockDetails,
+  type CustomerInput,
+  type DeliveryInput,
 } from '../../services/apiClient';
 import { PaymentGatewayError, tokenizeCard } from '../../services/paymentGatewayClient';
 import {
@@ -14,7 +16,7 @@ import {
   selectCartLinesWithProduct,
   selectCartSubtotalInCents,
 } from '../cart/cartSlice';
-import { applyStockSnapshot, fetchProducts } from '../catalog/catalogSlice';
+import { applyStockSnapshot, fetchProducts, selectCatalogStatus } from '../catalog/catalogSlice';
 import { CardDeliveryModal, type CardDeliverySubmitPayload } from './CardDeliveryModal';
 import {
   closeCheckout,
@@ -37,6 +39,7 @@ import {
   selectCheckoutDelivery,
   selectCheckoutError,
   selectCheckoutIdempotencyKey,
+  selectCheckoutNeedsCardReentry,
   selectCheckoutPollingTimedOut,
   selectCheckoutPricing,
   selectCheckoutPricingError,
@@ -46,6 +49,7 @@ import {
   selectCheckoutTransactionId,
   setTransaction,
   startPaymentProcessing,
+  updateContactDraft,
 } from './checkoutSlice';
 import { OrderSummaryBackdrop } from './OrderSummaryBackdrop';
 import { PaymentStatusBackdrop } from './PaymentStatusBackdrop';
@@ -94,9 +98,18 @@ export function CheckoutFlow({
   const acceptanceError = useAppSelector(selectCheckoutAcceptanceError);
   const checkoutError = useAppSelector(selectCheckoutError);
   const pollingTimedOut = useAppSelector(selectCheckoutPollingTimedOut);
+  const needsCardReentry = useAppSelector(selectCheckoutNeedsCardReentry);
+  const catalogStatus = useAppSelector(selectCatalogStatus);
 
   const lines = useAppSelector(selectCartLinesWithProduct);
   const subtotalInCents = useAppSelector(selectCartSubtotalInCents);
+
+  // Tracks whether we already hold a transaction payload in memory; when resuming after a page
+  // reload this is false so polling queries GET /api/transactions/:id immediately instead of waiting.
+  const hasTransactionSnapshotRef = useRef(transaction !== null);
+  useEffect(() => {
+    hasTransactionSnapshotRef.current = transaction !== null;
+  }, [transaction]);
 
   // Sensitive card values stay in memory only and are wiped as soon as tokenization finishes.
   const [cardDraft, setCardDraft] = useState<CardDraft>(EMPTY_CARD_DRAFT);
@@ -108,10 +121,13 @@ export function CheckoutFlow({
     setParsedCard(null);
   }, []);
 
-  // Load fees and fresh single-use gateway acceptance tokens when the summary opens.
+  // Load catalog, fees, and fresh single-use gateway acceptance tokens when the summary opens.
   useEffect(() => {
     if (step !== 'summary') {
       return;
+    }
+    if (lines.length > 0 && catalogStatus === 'idle') {
+      void dispatch(fetchProducts());
     }
     if (pricingStatus === 'idle') {
       void dispatch(fetchPricing());
@@ -119,7 +135,7 @@ export function CheckoutFlow({
     if (acceptanceStatus === 'idle') {
       void dispatch(fetchGatewayAcceptance());
     }
-  }, [dispatch, step, pricingStatus, acceptanceStatus]);
+  }, [dispatch, step, lines.length, catalogStatus, pricingStatus, acceptanceStatus]);
 
   // Poll GET /api/transactions/:id until the transaction leaves PENDING or attempts expire.
   useEffect(() => {
@@ -129,6 +145,7 @@ export function CheckoutFlow({
 
     let cancelled = false;
     let activeTimer: ReturnType<typeof setTimeout> | null = null;
+    const pollImmediately = !hasTransactionSnapshotRef.current;
 
     const wait = (ms: number) =>
       new Promise<void>((resolve) => {
@@ -137,7 +154,9 @@ export function CheckoutFlow({
 
     const pollTransaction = async () => {
       for (let attempt = 0; attempt < maxPollAttempts; attempt += 1) {
-        await wait(pollIntervalMs);
+        if (attempt > 0 || !pollImmediately) {
+          await wait(pollIntervalMs);
+        }
         if (cancelled) {
           return;
         }
@@ -148,10 +167,21 @@ export function CheckoutFlow({
             return;
           }
           dispatch(setTransaction(latest));
+          if (latest.status === 'APPROVED') {
+            // Clear the cart immediately on approval so a refresh on the result screen never keeps paid items.
+            dispatch(clearCart());
+          }
           if (latest.status !== 'PENDING') {
             return;
           }
-        } catch {
+        } catch (error) {
+          if (cancelled) {
+            return;
+          }
+          if (error instanceof ApiError && error.status === 404) {
+            dispatch(failPayment({ code: error.code, message: error.message }));
+            return;
+          }
           // Transient polling errors do not mean the payment failed; keep polling until timeout.
         }
       }
@@ -176,6 +206,13 @@ export function CheckoutFlow({
     dispatch(closeCheckout());
   }, [clearSensitiveCard, dispatch]);
 
+  const handleDraftChange = useCallback(
+    (draft: { readonly customer: CustomerInput; readonly delivery: DeliveryInput }) => {
+      dispatch(updateContactDraft(draft));
+    },
+    [dispatch],
+  );
+
   const handleFormSubmit = useCallback(
     (payload: CardDeliverySubmitPayload) => {
       setCardDraft(payload.cardDraft);
@@ -190,11 +227,12 @@ export function CheckoutFlow({
             lastFour: payload.card.lastFour,
             installments: payload.card.installments,
           },
-          idempotencyKey: globalThis.crypto.randomUUID(),
+          // Keep an existing Idempotency-Key restored across refreshes until the payment finishes.
+          idempotencyKey: idempotencyKey ?? globalThis.crypto.randomUUID(),
         }),
       );
     },
-    [dispatch],
+    [dispatch, idempotencyKey],
   );
 
   const handleBackToForm = useCallback(() => {
@@ -294,6 +332,9 @@ export function CheckoutFlow({
       );
 
       dispatch(setTransaction(createdTransaction));
+      if (createdTransaction.status === 'APPROVED') {
+        dispatch(clearCart());
+      }
     } catch (error) {
       if (error instanceof ApiError && error.code === 'INSUFFICIENT_STOCK') {
         const details = parseInsufficientStockDetails(error.details);
@@ -340,6 +381,8 @@ export function CheckoutFlow({
         initialCard={cardDraft}
         initialCustomer={customer}
         initialDelivery={delivery}
+        showCardReentryNotice={needsCardReentry}
+        onDraftChange={handleDraftChange}
         onClose={handleClose}
         onSubmit={handleFormSubmit}
       />
