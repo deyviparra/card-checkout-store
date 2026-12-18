@@ -39,7 +39,7 @@ describe('StoreStack', () => {
           Match.objectLike({
             Action: 'ssm:GetParametersByPath',
             Resource: {
-              'Fn::Join': ['', Match.arrayWith([Match.stringLikeRegexp(':parameter/card-checkout-store$')])],
+              'Fn::Join': ['', Match.arrayWith([Match.stringLikeRegexp(':parameter/card-checkout-store/$')])],
             },
           }),
         ]),
