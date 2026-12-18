@@ -1,0 +1,24 @@
+/* Base styles. Design tokens grow here as the UI is built (mobile first). */
+:root {
+  --color-text: #1d1b20;
+  --color-muted: #5f5b66;
+  --color-background: #fafafa;
+  --font-sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --space-2: 0.5rem;
+  --space-4: 1rem;
+
+  font: 16px/1.5 var(--font-sans);
+  color: var(--color-text);
+  background: var(--color-background);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
