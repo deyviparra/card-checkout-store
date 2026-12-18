@@ -7,7 +7,8 @@ import { StoreStack } from '../lib/store-stack';
 const fixtures = join(__dirname, 'fixtures');
 
 function synth(): Template {
-  const app = new App();
+  // Template tests check the infrastructure, not the Lambda bundle: skip esbuild and npm.
+  const app = new App({ context: { 'aws:cdk:bundling-stacks': [] } });
   const stack = new StoreStack(app, 'TestStore', {
     env: { account: '111111111111', region: 'us-east-1' },
     backendEntry: join(fixtures, 'backend', 'lambda.js'),
@@ -25,6 +26,24 @@ describe('StoreStack', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       Runtime: 'nodejs24.x',
       Architectures: ['arm64'],
+    });
+  });
+
+  it('lets the API read only its own secrets from SSM Parameter Store', () => {
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: { Variables: Match.objectLike({ SSM_PARAMETER_PATH: '/card-checkout-store/' }) },
+    });
+    template.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Action: 'ssm:GetParametersByPath',
+            Resource: {
+              'Fn::Join': ['', Match.arrayWith([Match.stringLikeRegexp(':parameter/card-checkout-store$')])],
+            },
+          }),
+        ]),
+      },
     });
   });
 
