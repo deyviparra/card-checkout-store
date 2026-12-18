@@ -12,6 +12,7 @@ import {
   selectCatalogStatus,
 } from './catalogSlice';
 import styles from './CatalogPage.module.css';
+import { ProductImage } from '../../shared/ui/ProductImage';
 
 function stockLabel(stock: number): string {
   if (stock === 0) {
@@ -109,12 +110,12 @@ export function CatalogPage() {
                     className={styles.imageLink}
                     aria-label={`View details for ${product.name}`}
                   >
-                    <img
+                    <ProductImage
                       src={product.imageUrl}
                       alt={product.name}
                       width={400}
                       height={300}
-                      loading="lazy"
+                      sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
                       className={styles.image}
                     />
                   </Link>
