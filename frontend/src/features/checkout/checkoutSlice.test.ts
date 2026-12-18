@@ -24,6 +24,7 @@ import {
   selectCheckoutError,
   selectCheckoutErrorCode,
   selectCheckoutIdempotencyKey,
+  selectCheckoutNeedsCardReentry,
   selectCheckoutPollingTimedOut,
   selectCheckoutPricing,
   selectCheckoutPricingStatus,
@@ -35,6 +36,7 @@ import {
   selectStockStatus,
   setTransaction,
   startPaymentProcessing,
+  updateContactDraft,
 } from './checkoutSlice';
 
 const testEnv = (
@@ -174,6 +176,22 @@ describe('checkoutSlice', () => {
     expect(selectStockAlertMessage(store.getState())).toBeNull();
 
     store.dispatch(openCheckoutForm());
+    store.dispatch(
+      updateContactDraft({
+        customer: { email: 'draft@example.com', fullName: 'Draft User', phone: '3001112233' },
+        delivery: {
+          recipientName: 'Draft User',
+          phone: '3001112233',
+          addressLine: 'Calle 1',
+          city: 'Cali',
+          region: 'Valle',
+        },
+      }),
+    );
+    expect(selectCheckoutCustomer(store.getState()).email).toBe('draft@example.com');
+    expect(selectCheckoutDelivery(store.getState()).city).toBe('Cali');
+    expect(selectCheckoutNeedsCardReentry(store.getState())).toBe(false);
+
     store.dispatch(closeCheckout());
     expect(selectCheckoutStep(store.getState())).toBe('idle');
   });
