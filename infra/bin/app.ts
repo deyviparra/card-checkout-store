@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { App } from 'aws-cdk-lib';
+import { DeployAccessStack } from '../lib/deploy-access-stack';
 import { StoreStack } from '../lib/store-stack';
 
 const root = join(__dirname, '..', '..');
@@ -21,9 +22,18 @@ for (const [name, path] of [
 const paymentApiOrigin = process.env.PAYMENT_API_URL ? new URL(process.env.PAYMENT_API_URL).origin : undefined;
 
 const app = new App();
+const env = { account: process.env.CDK_DEFAULT_ACCOUNT, region: process.env.CDK_DEFAULT_REGION };
+
+// Deployed once from a developer machine; GitHub Actions only deploys CardCheckoutStore.
+new DeployAccessStack(app, 'CardCheckoutStoreDeployAccess', {
+  env,
+  description: 'Card checkout store: role GitHub Actions assumes (OIDC) to deploy',
+  githubRepository: 'deyviparra/card-checkout-store',
+  githubEnvironment: 'production',
+});
 
 new StoreStack(app, 'CardCheckoutStore', {
-  env: { account: process.env.CDK_DEFAULT_ACCOUNT, region: process.env.CDK_DEFAULT_REGION },
+  env,
   description: 'Card checkout store: SPA on S3 + CloudFront, NestJS API on Lambda',
   backendEntry,
   backendLockFile: join(root, 'backend', 'package-lock.json'),
