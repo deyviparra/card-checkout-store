@@ -14,6 +14,8 @@ export default {
   collectCoverageFrom: [
     'src/**/*.ts',
     '!src/main.ts',
+    // Command line entry point: reads argv and the environment, then calls tested functions.
+    '!src/infrastructure/persistence/database-cli.ts',
     // Files that only declare types: they compile to nothing, so there is no code to cover.
     '!src/**/*.port.ts',
     '!src/domain/shared/domain-error.ts',

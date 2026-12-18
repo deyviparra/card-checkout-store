@@ -15,12 +15,18 @@ Single-page store where a customer builds a cart, pays with a credit card throug
 ## Requirements
 
 - Node.js 24 LTS (see `.nvmrc`)
+- Docker (for the local Postgres used in development and by the backend persistence tests)
 - AWS CLI v2 with credentials, and the AWS CDK bootstrapped in the target account/region (for deployment only)
 
 ## Run locally
 
 ```bash
-cd backend && npm ci && npm run start:dev    # API on http://localhost:3000/api
+docker compose up -d                         # Postgres 17 on localhost:5433 (databases checkout and checkout_test)
+cp backend/.env.example backend/.env         # local connection strings
+cd backend && npm ci && npm run build
+npm run db:migrate                           # applies the migrations (reads DATABASE_URL from backend/.env)
+npm run db:seed                              # inserts the catalog once; running it again changes nothing
+npm run start:dev    # API on http://localhost:3000/api
 cd frontend && npm ci && npm run dev         # SPA on http://localhost:5173 (proxies /api to the API)
 ```
 
@@ -28,8 +34,11 @@ cd frontend && npm ci && npm run dev         # SPA on http://localhost:5173 (pro
 
 Each package enforces a global coverage threshold of 80% (statements, branches, functions and lines).
 
+The backend persistence tests run against a real Postgres (stock reservation under concurrency, rollbacks, constraints). They need `TEST_DATABASE_URL`; without it they are skipped and the coverage threshold fails. CI provides it with a Postgres service container.
+
 ```bash
-cd backend && npm run test:cov
+docker compose up -d
+cd backend && TEST_DATABASE_URL=postgresql://checkout:checkout@localhost:5433/checkout_test npm run test:cov
 cd frontend && npm run test:cov
 cd infra && npm test
 ```

@@ -17,6 +17,23 @@ jobs:
   backend:
     name: Backend (lint, types, tests + coverage)
     runs-on: ubuntu-latest
+    # A real, throwaway Postgres for the persistence tests (stock under concurrency, rollbacks).
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: checkout
+          POSTGRES_PASSWORD: checkout
+          POSTGRES_DB: checkout_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U checkout -d checkout_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://checkout:checkout@localhost:5432/checkout_test
     defaults:
       run:
         working-directory: backend
