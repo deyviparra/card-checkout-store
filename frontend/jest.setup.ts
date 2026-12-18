@@ -22,3 +22,8 @@ if (!globalThis.crypto) {
     configurable: true,
   });
 }
+
+// jsdom logs "Not implemented" when AppLayout resets scroll position on route change.
+if (typeof window !== 'undefined') {
+  window.scrollTo = () => {};
+}
