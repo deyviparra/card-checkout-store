@@ -214,5 +214,22 @@ describe('ChecksumPaymentEventVerifier', () => {
         ),
       );
     });
+
+    it('is reported as unsupported when it is signed but carries no transaction', () => {
+      // sha256("" + "1530291411" + "test_events_secret"): no signed properties.
+      const event: Record<string, any> = signedEvent();
+      event.event = 'token.updated';
+      event.data = { token: { id: 'tok-1' } };
+      event.signature.properties = [];
+      event.signature.checksum =
+        '2a230629f3b84fd793127b000b5342f748bc8b42f889fe96f7997ecd42204f21';
+
+      expect(verifier.verify(event, undefined)).toEqual(
+        err({
+          code: 'UNSUPPORTED_EVENT',
+          message: 'Event token.updated does not carry a transaction',
+        }),
+      );
+    });
   });
 });
