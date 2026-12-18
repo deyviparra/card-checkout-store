@@ -10,3 +10,8 @@ export interface IdGenerator {
   /** Our payment reference, sent to the gateway and unique per transaction. */
   newReference(): string;
 }
+
+/** Minimal logging port so use cases can record warnings without importing NestJS. */
+export interface AppLogger {
+  warn(message: string): void;
+}

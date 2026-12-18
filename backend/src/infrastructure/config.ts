@@ -8,6 +8,8 @@ export interface AppConfig {
     readonly integritySecret: string;
     readonly eventsSecret: string;
     readonly timeoutMs: number;
+    /** Wait this long after creation before asking the gateway for a still-PENDING payment. */
+    readonly statusCheckAfterMs: number;
   };
   /** Protects the store-only endpoint that moves a delivery forward (PATCH /deliveries/:id). */
   readonly adminApiKey: string;
@@ -58,6 +60,11 @@ export function loadConfig(env: Environment): AppConfig {
       integritySecret: value('PAYMENT_INTEGRITY_SECRET'),
       eventsSecret: value('PAYMENT_EVENTS_SECRET'),
       timeoutMs: wholeNumber(env, 'PAYMENT_TIMEOUT_MS', 10_000),
+      statusCheckAfterMs: wholeNumber(
+        env,
+        'PAYMENT_STATUS_CHECK_AFTER_MS',
+        10_000,
+      ),
     },
     adminApiKey: value('ADMIN_API_KEY'),
     // Store settings (D-005). Defaults: 3.000 COP base fee, 10.000 COP delivery, 1.500 COP minimum.

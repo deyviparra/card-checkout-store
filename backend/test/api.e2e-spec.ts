@@ -9,7 +9,7 @@ import {
 } from '@jest/globals';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { err } from '../src/domain/shared/result.js';
+import { err, ok } from '../src/domain/shared/result.js';
 import { SEED_PRODUCTS } from '../src/infrastructure/persistence/seed.js';
 import { ADMIN_KEY, createTestApp, signedPaymentEvent } from './support/app.js';
 import { fakeGateway, pricing } from './support/fixtures.js';
@@ -506,6 +506,84 @@ describe('HTTP API when the gateway fails', () => {
     }
     expect(statuses.slice(0, 10).every((status) => status === 400)).toBe(true);
     expect(statuses[10]).toBe(429);
+    await app.close();
+  });
+
+  it('reconciles a stale PENDING payment on GET and ignores a late webhook', async () => {
+    const { app, store, gateway, clock } = await createTestApp();
+    const http = request(app.getHttpServer());
+    const customer = await http
+      .post('/api/customers')
+      .send(customerBody)
+      .expect(201);
+
+    const created = await http
+      .post('/api/transactions')
+      .set('Idempotency-Key', randomUUID())
+      .send(
+        transactionBody(customer.body.id as string, [
+          { productId: dripper.id, quantity: 2 },
+        ]),
+      )
+      .expect(201);
+    expect(store.stockOf(dripper.id)).toBe(dripper.stock - 2);
+
+    // Too recent: GET returns PENDING without calling the gateway.
+    const early = await http
+      .get(`/api/transactions/${created.body.id}`)
+      .expect(200);
+    expect(early.body.status).toBe('PENDING');
+    expect(gateway.getPayment).not.toHaveBeenCalled();
+
+    // Past the wait window, a gateway error does not fail GET.
+    clock.current = new Date(clock.current.getTime() + 10_000);
+    gateway.getPayment.mockResolvedValueOnce(
+      err({ code: 'PAYMENT_GATEWAY_UNAVAILABLE', message: 'timeout' }),
+    );
+    const duringOutage = await http
+      .get(`/api/transactions/${created.body.id}`)
+      .expect(200);
+    expect(duringOutage.body.status).toBe('PENDING');
+
+    // After the per-transaction cooldown, the gateway reports DECLINED and stock is released.
+    clock.current = new Date(clock.current.getTime() + 5_000);
+    gateway.getPayment.mockResolvedValueOnce(
+      ok({
+        externalId: `ext-${created.body.reference}`,
+        reference: created.body.reference as string,
+        status: 'DECLINED',
+        amountInCents: created.body.totalInCents as number,
+        statusMessage: 'Declined by sandbox',
+      }),
+    );
+    const reconciled = await http
+      .get(`/api/transactions/${created.body.id}`)
+      .expect(200);
+    expect(reconciled.body).toMatchObject({
+      status: 'DECLINED',
+      statusMessage: 'Declined by sandbox',
+      delivery: { status: 'CANCELLED' },
+    });
+    expect(store.stockOf(dripper.id)).toBe(dripper.stock);
+
+    // A late webhook for the already-reconciled transaction is ignored without double-releasing stock.
+    const lateWebhook = await http
+      .post('/api/webhooks/payments')
+      .send(
+        signedPaymentEvent({
+          id: `ext-${created.body.reference}`,
+          reference: created.body.reference as string,
+          status: 'DECLINED',
+          amount_in_cents: created.body.totalInCents as number,
+        }),
+      )
+      .expect(200);
+    expect(lateWebhook.body).toEqual({
+      handled: 'IGNORED',
+      reason: 'ALREADY_FINAL',
+      transactionId: created.body.id,
+    });
+    expect(store.stockOf(dripper.id)).toBe(dripper.stock);
     await app.close();
   });
 });

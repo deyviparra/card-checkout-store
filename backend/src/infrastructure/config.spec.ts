@@ -16,6 +16,7 @@ describe('loadConfig', () => {
 
     expect(config.payment.apiUrl).toBe('https://gateway.test/v1');
     expect(config.payment.timeoutMs).toBe(10_000);
+    expect(config.payment.statusCheckAfterMs).toBe(10_000);
     expect(config.pricing).toEqual({
       baseFeeInCents: 300_000,
       deliveryFeeInCents: 1_000_000,
@@ -28,9 +29,11 @@ describe('loadConfig', () => {
     const config = loadConfig({
       ...complete,
       BASE_FEE_IN_CENTS: '500000',
+      PAYMENT_STATUS_CHECK_AFTER_MS: '5000',
       CORS_ORIGINS: 'http://localhost:5173, https://shop.test',
     });
 
+    expect(config.payment.statusCheckAfterMs).toBe(5_000);
     expect(config.pricing.baseFeeInCents).toBe(500_000);
     expect(config.corsOrigins).toEqual([
       'http://localhost:5173',
@@ -48,5 +51,8 @@ describe('loadConfig', () => {
     expect(() =>
       loadConfig({ ...complete, DELIVERY_FEE_IN_CENTS: '10.5' }),
     ).toThrow('DELIVERY_FEE_IN_CENTS must be a whole number');
+    expect(() =>
+      loadConfig({ ...complete, PAYMENT_STATUS_CHECK_AFTER_MS: '-1' }),
+    ).toThrow('PAYMENT_STATUS_CHECK_AFTER_MS must be a whole number');
   });
 });
